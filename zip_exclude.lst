@@ -10,7 +10,7 @@ pics/*
 elkm1/*
 elkm1_lib.lnk/*
 PyISY*
-pyisy*
+pyisy/*
 udi_interface*
 persist
 *.cert

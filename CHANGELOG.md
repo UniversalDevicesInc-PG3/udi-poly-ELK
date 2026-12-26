@@ -5,6 +5,14 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [3.10.19] - 2026-12-26
+
+### Fixed
+
+- **IoX light status is pushed live to the ELK** for **ELKID** and **ELKNAME**. The plugin now starts the PyISY event stream after light subscriptions exist, applies the eISY JWT event-stream patch, and keeps ELKNAME handlers in place when export processing runs. Admin Console, program, or other IoX light changes now show on the touchscreen without restarting the plugin. Fixes #111.
+
 ## [3.10.18] - 2026-06-26
 
 ### Changed

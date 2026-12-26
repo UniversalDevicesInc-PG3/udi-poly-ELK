@@ -9,7 +9,7 @@
 - Set `areas` to the range of areas you would like to include
 - Set `outputs` to the range of outputs to include
 - Set `change_node_names` to true makes ELK the source of node names so if they are changed then ISY names will be changed to match.
-- Set `light_method` to one of the following. IMPORTANT: If using ELKID or ELKNAME you must enable the "Allow ISY Access by PLugin" on the configuration page.
+- Set `light_method` to one of the following. IMPORTANT: If using ELKID or ELKNAME you must enable the "Allow ISY Access by PLugin" on the configuration page. After the plugin starts, IoX light changes are pushed live to the matching ELK lights.
   - NONE
     - Use this if you have no need to control ISY lights with your ELK.
   - ELKALL
@@ -20,8 +20,10 @@
     - Then click on the "export" link provided below which will appear once your ELK is synced
       - Note: Depending on how many devices on your IoX it may take a while to process and generate the export file.
     - Once the file is downloaded, open ElkRP connect to your System, then right click on Automation -> Lighting and import the file.
+    - After export, the ELK light follows later IoX on/off/level changes without restarting the plugin.
   - ELKNAME
     - This attempts to match the name of an ISY Node with the Name of an ELK Light node to control. The table on this page will show the matches.
+    - After the match, the ELK light follows later IoX on/off/level changes without restarting the plugin.
     - IMPORTANT: The Elk limits the light name to 15 characters. So the plugin will first check for an exact match of name or address and if not found then it will look for partial matches.  This means if you have a light called "My Long Light Name 1" and "My Long Light Name 2" you will only be able to create an ELK light name of "My Long Light " so it won't find an exact match, then it will relook and match one of the others.  But if you only have a light called "My Long Light Name" then it will always work as expected.
     - Instead of using the device name, you can also put in the IoX device address in the Elk.
 

@@ -15,6 +15,7 @@ from threading import Thread, Lock
 from node_funcs import *
 from nodes import VERSION,AreaNode,OutputNode,LightNode,CounterNode,TaskNode,ThermostatNode
 from udi_interface import Node,LOGGER,Custom,LOG_HANDLER,ISY
+from pyisy_eisy import apply_pyisy_eisy_patches
 from const import SPEAK_WORDS,SPEAK_PHRASES,SYSTEM_TROUBLE_STATUS
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib import parse
@@ -441,9 +442,9 @@ class Controller(Node):
             LOGGER.error("ERROR: Elk is not initialized for node_changed node=%s" % (node))
             return
         LOGGER.info('%s node=%s' % (self.lpfx, node))
-        # Why does it send 0 sometimes?
-        if node == 0:
-            LOGGER.error("%s Bad node '%s' passed to node_changed" % (self.lpfx, node))
+        # PyISY group all_on notify sends a bare status int, not a dict.
+        if not isinstance(node, dict) or 'address' not in node or 'status' not in node:
+            LOGGER.debug("%s Ignoring non-status node_changed payload '%s'" % (self.lpfx, node))
             return False
         # Set all the defaults
         # node.status will be 0-255
@@ -506,6 +507,31 @@ class Controller(Node):
             LOGGER.error(f'{self.lpfx}',exc_info=True)
             self.inc_error(f"{self.lpfx} {ex}")
         return False
+
+    def _has_isy_light_sync(self):
+        return any(addr for addr in self.lights_to_trigger.values() if addr)
+
+    def _enable_isy_events(self) -> None:
+        """Start the PyISY event stream after ELK↔IoX light subscriptions exist.
+
+        eISY JWTs break stock PyISY SOAP auth (base64.encodebytes newlines).
+        Apply the patch immediately before auto_update.
+        """
+        if not self._has_isy_light_sync():
+            return
+        if self.pyisy is None:
+            if not self.init_isy():
+                return
+        if self.pyisy is None or self.pyisy.auto_update:
+            return
+        apply_pyisy_eisy_patches()
+        try:
+            LOGGER.info(f'{self.lpfx} Enabling pyisy auto_update...')
+            self.pyisy.auto_update = True
+            LOGGER.info(f'{self.lpfx} PyISY auto_update enabled for ELK light sync')
+        except Exception:
+            LOGGER.error(f'{self.lpfx} Failed to enable PyISY auto_update', exc_info=True)
+            self.inc_error(f"{self.lpfx} Failed to enable PyISY auto_update")
 
     # This delets the light_<n> nodes which can be created in ELKALL mode.
     def delete_light_nodes(self):
@@ -779,7 +805,6 @@ class Controller(Node):
             LOGGER.info("adding lights")
             try:
                 # elkm1_lib uses zone numbers starting at zero.
-                need_pyisy = False
                 # Stop ISY in case we no longer need it, and if we do might as well reload
                 self.isy_stop()
                 # Delete any nodes created in ELKALL mode if we are no longer in that mode.
@@ -798,7 +823,6 @@ class Controller(Node):
                             self.lights_to_trigger[n+1] = None
                             LOGGER.warning(f"{self.lpfx} No node address or name match for '{self.elk.lights[n].name}'")
                         else:
-                            need_pyisy = True
                             LOGGER.info(
                                 f"{self.lpfx} Adding ISY Sync Light {n+1} {self.elk.lights[n].name} {node.address} because it's an existing light in IoP that I will trigger"
                             )
@@ -820,12 +844,6 @@ class Controller(Node):
                             node = self.add_node(address,LightNode(self, address, self.elk.lights[n]))
                             if node is not None:
                                 self._output_nodes[n] = node
-                if self.pyisy is not None:
-                    if need_pyisy:
-                        LOGGER.info(f'{self.lpfx} Enabling pyisy auto_update...')
-                        self.pyisy.auto_update = True
-                    else:
-                        LOGGER.info(f'{self.lpfx} No ELK<->ISY Nodes, shuting down PyISY')
             except Exception as ex:
                 LOGGER.error(f'{self.lpfx}',exc_info=True)
                 self.inc_error(f"{self.lpfx} {ex}")
@@ -882,6 +900,8 @@ class Controller(Node):
             LOGGER.info("adding thermostats done")
             # Process our exports
             self.export_process()
+            # Enable live IoX status after ELKNAME and ELKID subscriptions exist.
+            self._enable_isy_events()
             # Only update profile on restart
             if not self.profile_done:
                 self.write_profile()
@@ -1106,15 +1126,16 @@ class Controller(Node):
     # ELK and ISY sides.
     #
     def export_process(self):
-        # Restart ISY connection so we have the lastest data.
-        if not self.init_isy(True):
-            return False
         if self.light_method == 'ELKID':
+            # Restart ISY connection so we have the lastest data.
+            if not self.init_isy(True):
+                return False
             LOGGER.info(f"{self.lpfx} Processing exports")
             LOGGER.debug(f"{self.lpfx} lights_exported={self.lights_exported}")
             # Need the isy/pyisy object defined to check
             if not self.init_isy():
                 return False
+            self.lights_to_trigger = {}
             for n in self.lights_exported:
                 if self.pyisy.nodes.get_by_id(self.lights_exported[n]) is None:
                     msg = f"ELKID={n} address={self.lights_exported[n]} not found in ISY?"
@@ -1134,7 +1155,10 @@ class Controller(Node):
             self.update_config_docs()
             LOGGER.info(f"{self.lpfx} Processing exports done")
         else:
+            # ELKNAME already subscribed in sync_complete. Do not restart PyISY
+            # here or those status_events handlers are dropped.
             LOGGER.info(f"{self.lpfx} Processing exports skipped for light_method={self.light_method}")
+        self._enable_isy_events()
 
     def discover(self):
         # TODO: What to do here, kill and restart the thread?
@@ -1162,7 +1186,10 @@ class Controller(Node):
     def isy_stop(self):
         if self.isy is not None:
             if self.pyisy is not None:
-                self.pyisy.auto_update = False
+                try:
+                    self.pyisy.auto_update = False
+                except Exception:
+                    LOGGER.debug('PyISY auto_update stop failed', exc_info=True)
                 self.pyisy = None
             self.isy = None
     

@@ -43,7 +43,7 @@ Install from the Polyglot store.
 
 ### Configuration
 
-Open the Configuration Page for the node server in the Polyglot UI and view the [Configuration Help](/POLYGLOT_CONFIG.md) available on that page.
+Open the Configuration Page for the node server in the Polyglot UI and view the [Configuration Help](configdoc.md) available on that page.
 
 After setting configuration then restart the node server and all configured areas will be added.   There is a Node for each Area, and the Zone's for that area are grouped under it.  Sometimes the ISY fails to actually group some of the nodes, if you notices Zone's not grouped, then right click on it and select Group, which will fix them all.
 
@@ -367,7 +367,7 @@ There will be a Thermostat node created under the ELK Controller node for each n
 
 The Lights configured on the ELK do not create Light nodes on the ISY.  In versions prior to 3.6.0 it did, but not anymore.  The ISY Light nodes should be deleted, but if they are not then find them in the node server Nodes page and click the delete box to the right of the node.
 
-You can have the Elk Control existing ISY lights and the ISY Light status reflected back to he Elk.  The [Configuration Doc](configdoc.md) which is also on the configuration  page of the node server provides more information. The configuration page also has a table shpwing the status of the Elk to ISY light matches.  
+You can have the Elk Control existing ISY lights and the ISY Light status reflected back to the Elk. With **ELKID** or **ELKNAME**, IoX light changes are pushed live to the ELK touchscreen after the plugin starts. The [Configuration Doc](configdoc.md) which is also on the configuration page of the node server provides more information. The configuration page also has a table showing the status of the Elk to ISY light matches.  
 
 #### Output Node
 
