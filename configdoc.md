@@ -9,7 +9,7 @@
 - Set `areas` to the range of areas you would like to include
 - Set `outputs` to the range of outputs to include
 - Set `change_node_names` to true makes ELK the source of node names so if they are changed then ISY names will be changed to match.
-- Set `light_method` to one of the following. IMPORTANT: If using ELKID or ELKNAME you must enable the "Allow ISY Access by PLugin" on the configuration page. After the plugin starts, IoX light changes are pushed live to the matching ELK lights.
+- Set `light_method` to one of the following. IMPORTANT: If using ELKID or ELKNAME you must enable the "Allow ISY Access by PLugin" on the configuration page. After the plugin starts, IoX light changes are pushed live to the matching ELK lights, and a touchscreen change is written back to IoX. IoX **On** is 255; the ELK reports full-on as 99. The plugin maps those levels so it does not keep resending the same command.
   - NONE
     - Use this if you have no need to control ISY lights with your ELK.
   - ELKALL
@@ -23,7 +23,7 @@
     - After export, the ELK light follows later IoX on/off/level changes without restarting the plugin.
   - ELKNAME
     - This attempts to match the name of an ISY Node with the Name of an ELK Light node to control. The table on this page will show the matches.
-    - After the match, the ELK light follows later IoX on/off/level changes without restarting the plugin.
+    - After the match, the ELK light follows later IoX on/off/level changes without restarting the plugin. A touchscreen change updates the matched IoX node.
     - IMPORTANT: The Elk limits the light name to 15 characters. So the plugin will first check for an exact match of name or address and if not found then it will look for partial matches.  This means if you have a light called "My Long Light Name 1" and "My Long Light Name 2" you will only be able to create an ELK light name of "My Long Light " so it won't find an exact match, then it will relook and match one of the others.  But if you only have a light called "My Long Light Name" then it will always work as expected.
     - Instead of using the device name, you can also put in the IoX device address in the Elk.
 

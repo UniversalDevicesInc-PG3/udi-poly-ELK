@@ -367,7 +367,7 @@ There will be a Thermostat node created under the ELK Controller node for each n
 
 The Lights configured on the ELK do not create Light nodes on the ISY.  In versions prior to 3.6.0 it did, but not anymore.  The ISY Light nodes should be deleted, but if they are not then find them in the node server Nodes page and click the delete box to the right of the node.
 
-You can have the Elk Control existing ISY lights and the ISY Light status reflected back to the Elk. With **ELKID** or **ELKNAME**, IoX light changes are pushed live to the ELK touchscreen after the plugin starts. The [Configuration Doc](configdoc.md) which is also on the configuration page of the node server provides more information. The configuration page also has a table showing the status of the Elk to ISY light matches.  
+You can have the Elk Control existing ISY lights and the ISY Light status reflected back to the Elk. With **ELKID** or **ELKNAME**, IoX light changes are pushed live to the ELK touchscreen after the plugin starts. Touchscreen on/off is written back to the matching IoX node. The plugin maps IoX 0–255 to ELK 0–99 and recovers a truncated lighting message so a following output or clock message is not lost. The [Configuration Doc](configdoc.md) which is also on the configuration page of the node server provides more information. The configuration page also has a table showing the status of the Elk to ISY light matches.  
 
 #### Output Node
 

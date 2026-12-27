@@ -16,6 +16,8 @@ from node_funcs import *
 from nodes import VERSION,AreaNode,OutputNode,LightNode,CounterNode,TaskNode,ThermostatNode
 from udi_interface import Node,LOGGER,Custom,LOG_HANDLER,ISY
 from pyisy_eisy import apply_pyisy_eisy_patches
+from elk_framing import apply_elk_framing_patches
+from light_sync import elk_matches_iox, elk_to_iox_level, iox_status_to_int, iox_to_elk_level
 from const import SPEAK_WORDS,SPEAK_PHRASES,SYSTEM_TROUBLE_STATUS
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib import parse
@@ -104,6 +106,9 @@ class Controller(Node):
         self._thermostat_nodes = {}
         self.system_trouble_save = {}
         self.lights_to_trigger = {}
+        self._isy_light_subs = set()
+        self._pending_elk_lights = {}
+        self._elk_light_flush_scheduled = False
         self.logger = LOGGER
         self.lpfx = self.name + ":"
         self.poly.Notices.clear()
@@ -389,24 +394,25 @@ class Controller(Node):
                                 if key == 'status':
                                     val = int(changeset[key])
                                     res = False
-                                    if val == 0:
+                                    iox_val = elk_to_iox_level(val)
+                                    if iox_val == 0:
                                         if node.status == 0:
                                             LOGGER.info(f'{self.lpfx} Node {node.address} already off status={node.status}')
                                         else:
                                             LOGGER.info(f'{self.lpfx} Turning node {node.address} off')
                                             res = node.turn_off()
-                                    elif val == 1:
-                                        if node.status == 0:
+                                    elif iox_val >= 255:
+                                        if iox_status_to_int(node.status) > 0:
+                                            LOGGER.info(f'{self.lpfx} Node {node.address} already on status={node.status}')
+                                        else:
                                             LOGGER.info(f'{self.lpfx} Turning node {node.address} on')
                                             res = node.turn_on()
-                                        else:
-                                            LOGGER.info(f'{self.lpfx} Node {node.address} already on status={node.status}')
                                     else:
-                                        if node.status == val:
-                                            LOGGER.info(f'{self.lpfx} Node {node.address} already at {val}')
+                                        if node.status == iox_val:
+                                            LOGGER.info(f'{self.lpfx} Node {node.address} already at {iox_val}')
                                         else:
-                                            LOGGER.info(f'{self.lpfx} Setting {node.address} to {val}')
-                                            res = node.turn_on(val)
+                                            LOGGER.info(f'{self.lpfx} Setting {node.address} to {iox_val}')
+                                            res = node.turn_on(iox_val)
                                     LOGGER.info(f'res={res}')
                 else:
                     LOGGER.error(f'{self.lpfx} Got unknown trigger light {id}: {self.lights_to_trigger}')
@@ -452,16 +458,60 @@ class Controller(Node):
         if node['status'] == pyisy_constants.ISY_VALUE_UNKNOWN:
             bri = 0
         else:
-            bri = int(node['status'])
+            bri = iox_status_to_int(node['status'])
         # Get the node from the list
-        light = None
         for n in self.lights_to_trigger:
             if self.lights_to_trigger[n] is not None and self.lights_to_trigger[n] == node['address']:
-                if self.elk.lights[n-1].status == bri:
-                    LOGGER.debug('%s Elk light already at %s' % (self.lpfx, bri))
+                elk_status = self.elk.lights[n-1].status
+                if elk_matches_iox(elk_status, bri):
+                    LOGGER.debug('%s Elk light already at %s (IoX %s)' % (self.lpfx, elk_status, bri))
                 else:
-                    LOGGER.debug('%s Setting Elk light to %s' % (self.lpfx, bri))
-                    self.elk.lights[n-1].level(bri)
+                    elk_level = iox_to_elk_level(bri)
+                    LOGGER.debug('%s Setting Elk light to %s (IoX %s)' % (self.lpfx, elk_level, bri))
+                    self._queue_elk_light(n-1, elk_level)
+
+    def _bind_exported_light(self, index, node):
+        """Register ELK and IoX light handlers once per light/node."""
+        light = self.elk.lights[index]
+        light.remove_callback(self.callback)
+        light.add_callback(self.callback)
+        address = getattr(node, 'address', None)
+        if address and address not in self._isy_light_subs:
+            node.status_events.subscribe(self.node_changed)
+            self._isy_light_subs.add(address)
+
+    def _queue_elk_light(self, index, level):
+        """Send lighting commands on the ELK loop, one at a time."""
+        elk = self.elk
+        if elk is None:
+            return
+        loop = getattr(elk, 'loop', None)
+        if loop is None or not loop.is_running():
+            elk.lights[index].level(level)
+            return
+
+        def enqueue():
+            self._pending_elk_lights[index] = level
+            if not self._elk_light_flush_scheduled:
+                self._elk_light_flush_scheduled = True
+                loop.call_later(0.05, self._flush_one_elk_light)
+
+        loop.call_soon_threadsafe(enqueue)
+
+    def _flush_one_elk_light(self):
+        if not self._pending_elk_lights or self.elk is None:
+            self._elk_light_flush_scheduled = False
+            return
+        index, level = self._pending_elk_lights.popitem()
+        try:
+            self.elk.lights[index].level(level)
+        except Exception:
+            LOGGER.error(f'{self.lpfx} Failed to set ELK light {index + 1}', exc_info=True)
+        loop = getattr(self.elk, 'loop', None)
+        if self._pending_elk_lights and loop is not None:
+            loop.call_later(0.08, self._flush_one_elk_light)
+        else:
+            self._elk_light_flush_scheduled = False
 
     def handler_log_level(self,level):
         LOGGER.info(f'enter: level={level}')
@@ -829,10 +879,7 @@ class Controller(Node):
                             self.lights_to_trigger[n+1] = node.address
                             # Set ELK Light status to current ISY node status
                             self.node_changed({'address': node.address, 'status': node.status})
-                            # Add ELK callback to myself to handle an exported light.
-                            self.elk.lights[n].add_callback(self.callback)
-                            # Add PyISY callback for when the node changes
-                            node.status_events.subscribe(self.node_changed)
+                            self._bind_exported_light(n, node)
                     elif self.light_method == "ELKALL":
                         if n in self._light_nodes:
                             LOGGER.info(
@@ -1040,6 +1087,7 @@ class Controller(Node):
         LOGGER.info(f"{self.lpfx} started")
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
+        apply_elk_framing_patches()
         self.elk = Elk(self.elk_config, loop=loop)
         LOGGER.debug(f'elk={self.elk} initialized, starting...')
         self.elk.panel.add_callback(self.callback)
@@ -1149,10 +1197,7 @@ class Controller(Node):
                     self.lights_to_trigger[int(n)] = node.address
                     # Set ELK Light status to current ISY node status
                     self.node_changed({'address': node.address, 'status': node.status})
-                    # Add callback to myself to handle an exported light.
-                    self.elk.lights[int(n)-1].add_callback(self.callback)
-                    # Add PyISY callback for when the node changes
-                    node.status_events.subscribe(self.node_changed)
+                    self._bind_exported_light(int(n)-1, node)
             self.update_config_docs()
             LOGGER.info(f"{self.lpfx} Processing exports done")
         else:
@@ -1193,6 +1238,7 @@ class Controller(Node):
                     LOGGER.debug('PyISY auto_update stop failed', exc_info=True)
                 self.pyisy = None
             self.isy = None
+        self._isy_light_subs = set()
     
     def rest_stop(self):
         if self.rest is not None:

@@ -7,6 +7,13 @@ and versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+## [3.10.21] - 2026-12-27
+
+### Fixed
+
+- **ELKNAME / ELKID lighting no longer drops touchscreen or output traffic.** A PLC change (`PC`) is 13 characters. The panel sometimes delivers only the 7-character prefix (`0BPCA02`) and glues the next frame onto it, for example `0BPCA020ACC200000E7`. The plugin now recovers the trailing message (Output 200 OFF in that example) and re-reads lighting status for the truncated housecode.
+- **IoX On (255) matches ELK full-on (99).** The plugin no longer resends `pn`/`pf` for a light that is already at the requested state, maps levels before compare and send, and registers each exported light callback once. Lighting writes are paced on the ELK connection thread.
+
 ## [3.10.20] - 2026-12-26
 
 ### Fixed
