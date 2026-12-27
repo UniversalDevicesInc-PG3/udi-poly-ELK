@@ -36,6 +36,8 @@ class AreaNode(BaseNode):
         self.poll_voltages = False
         self.requested_chime_mode = None
         self.ready = False
+        self._disarm_wait_sec = 8.0
+        self._disarm_poll_sec = 0.2
         name        = get_valid_node_name(self.elk.name)
         if name == "":
             name = f'Area_{self.elk.index + 1}'
@@ -249,14 +251,76 @@ class AreaNode(BaseNode):
         val = self.set_driver('GV10', val, default=1)
         self.entry_exit_trigger = False if val == 0 else True
 
+    def _armed_status_value(self):
+        status = self.elk.armed_status
+        if status is None:
+            return None
+        if hasattr(status, 'value'):
+            return str(status.value)
+        return str(status)
+
+    def _is_disarmed(self):
+        return self._armed_status_value() == ArmedStatus.DISARMED.value
+
+    def _area_is_armed(self):
+        if hasattr(self.elk, 'is_armed'):
+            return bool(self.elk.is_armed())
+        status = self._armed_status_value()
+        return status is not None and status != ArmedStatus.DISARMED.value
+
+    def _arm_level_from_command(self, val):
+        # IoX sends 0-10. Force Arm to Stay is ELK level ':'.
+        text = str(val).strip()
+        if text == '10':
+            text = ArmLevel.FORCE_ARM_TO_STAY_MODE.value
+        return ArmLevel(text)
+
+    def _wait_until_disarmed(self):
+        deadline = time.time() + self._disarm_wait_sec
+        while time.time() < deadline:
+            if self._is_disarmed():
+                return True
+            time.sleep(self._disarm_poll_sec)
+        return self._is_disarmed()
+
+    def _wait_until_alarm_memory_clear(self):
+        deadline = time.time() + self._disarm_wait_sec
+        while time.time() < deadline:
+            if not self.elk.alarm_memory:
+                return True
+            time.sleep(self._disarm_poll_sec)
+        return not self.elk.alarm_memory
+
+    def _disarm_for_rearm(self):
+        code = self.controller.user_code
+        LOGGER.info(f'{self.lpfx} Area is armed; disarming before the requested arm mode')
+        self.elk.disarm(code)
+        if not self._wait_until_disarmed():
+            raise TimeoutError('Area did not disarm before the requested arm mode')
+        if self.elk.alarm_memory:
+            LOGGER.info(f'{self.lpfx} Alarm memory is set; sending the second disarm')
+            self.elk.disarm(code)
+            if not self._wait_until_alarm_memory_clear():
+                raise TimeoutError('Alarm memory stayed set after the second disarm')
+
     def cmd_set_armed_status(self,command):
         if not self.elk_panel_ready_or_queue(command):
             return
         try:
             val = command.get('value')
-            LOGGER.info(f'{self.lpfx} elk.arm({val},****')
-            # val is a string, not integer :(
-            self.elk.arm(ArmLevel(val),self.controller.user_code)
+            level = self._arm_level_from_command(val)
+            current = self._armed_status_value()
+            LOGGER.info(f'{self.lpfx} elk.arm({level.value},****) current={current}')
+            # Modes 0-6 match Armed Status. Skip a no-op request.
+            if current is not None and level.value == current:
+                LOGGER.info(f'{self.lpfx} Already in armed status {current}')
+                return
+            # elkm1_lib Area.arm() returns without sending when the area is
+            # already armed. The panel also ignores a mode change until
+            # disarmed. Fixes #109.
+            if self._area_is_armed() and level != ArmLevel.DISARM:
+                self._disarm_for_rearm()
+            self.elk.arm(level, self.controller.user_code)
         except Exception as ex:
             LOGGER.error(f'{self.lpfx}',exc_info=True)
             self.inc_error(f"{self.lpfx} {ex}")

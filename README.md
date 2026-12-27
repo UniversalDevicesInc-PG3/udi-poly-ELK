@@ -162,6 +162,7 @@ By default only the area one, is added, change the areas configuraion if you hav
 - Armed Status
   - driver:GV0
   - The current Armed status, can be controlled by the ISY
+  - **Set Armed Status** can change the mode while the area is armed. The ELK requires a disarm first, so the plugin disarms, waits until the area is disarmed, then arms the requested mode. After an alarm, a second disarm clears alarm memory before the new arm. The area is briefly disarmed during that change.
     - Unknown
       - Only set to this on startup until the status is Known, not settable by user.
     - Disarmed

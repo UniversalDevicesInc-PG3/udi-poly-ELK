@@ -7,6 +7,12 @@ and versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+## [3.10.23] - 2026-12-27
+
+### Changed
+
+- **Set Armed Status can change mode while the area is armed.** The ELK ignores an arm command until the area is disarmed, and `elkm1_lib` does not send that command while `armed_status` is armed. The plugin now disarms, waits until the area is disarmed, clears alarm memory with a second disarm when needed, then arms the requested mode. The area is briefly disarmed during that change. Fixes #109.
+
 ## [3.10.22] - 2026-12-27
 
 ### Fixed
