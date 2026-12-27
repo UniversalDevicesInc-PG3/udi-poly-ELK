@@ -27,7 +27,15 @@
     - IMPORTANT: The Elk limits the light name to 15 characters. So the plugin will first check for an exact match of name or address and if not found then it will look for partial matches.  This means if you have a light called "My Long Light Name 1" and "My Long Light Name 2" you will only be able to create an ELK light name of "My Long Light " so it won't find an exact match, then it will relook and match one of the others.  But if you only have a light called "My Long Light Name" then it will always work as expected.
     - Instead of using the device name, you can also put in the IoX device address in the Elk.
 
-Note that if you remove an Area, it will not be removed from the ISY or Polyglot.  This is intentional just in case it's an accident and your scenes or programs reference the nodes.  
+Note that if you remove an Area, it will not be removed from the ISY or Polyglot.  This is intentional just in case it's an accident and your scenes or programs reference the nodes.
+
+### Unknown message AT
+
+The ELK sends an Alarm Reporting Test (`AT`) about every 15 minutes as a keepalive to the M1XEP. The plugin ignores that message. It does not set **ELK M1EXP Status** to Unknown and does not add a Polyglot notice.
+
+### Zone Voltage
+
+The ELK does not push zone voltage changes. Enable **Poll Voltages** on the area and **Poll Voltage** on each zone to update **Voltage** on short poll, or query a zone from a program. A zone **Query** waits for the panel reply and reports that **Voltage** once, including when the value is unchanged. After a plugin restart, **Voltage** stays at the last IoX value until the first panel reply; it is not published as 0 V. If the panel does not answer, IoX keeps the last **Voltage**.
 
 You can go to the Nodes Page in the Polyglot UI and delete leftover nodes from changing ranges or light_method using the X to the right of the node.
 

@@ -43,6 +43,7 @@ class ZoneNode(BaseNode):
         self.logical_status = -2
         self.poll_voltage = 0
         self.voltage = None
+        self.voltage_requested = False
         self.triggered = None
         self.last_changeset = {}
         self.offnode = None
@@ -77,8 +78,8 @@ class ZoneNode(BaseNode):
             self.set_drivers(force=True,reportCmd=False)
             self.reportDrivers()
             self.elk.add_callback(self.callback)
-            # Force get_voltage call
-            self.elk.get_voltage()
+            self.controller.elk.add_handler('ZV', self.voltage_handler)
+            self.request_voltage()
         except Exception as ex:
             LOGGER.error(f'{self.lpfx}',exc_info=True)
             self.inc_error(f"{self.lpfx} {ex}")
@@ -92,9 +93,36 @@ class ZoneNode(BaseNode):
         try:
             self.set_drivers(force=True)
             self.reportDrivers()
+            self.request_voltage()
         except Exception as ex:
             LOGGER.error(f'{self.lpfx}',exc_info=True)
             self.inc_error(f"{self.lpfx} {ex}")
+
+    def reportDrivers(self):
+        # Leave out the voltage. The value held here is from the previous poll or
+        # query (or 0 at startup), and can reach the ISY after the panel's reply,
+        # leaving the ISY with the old value. See request_voltage.
+        self.poly.send({'set': [
+            {
+                'address': self.address,
+                'driver': driver['driver'],
+                'value': driver['value'],
+                'uom': driver['uom'],
+                'text': driver.get('text')
+            } for driver in self.drivers if driver['driver'] != 'CV'
+        ]}, 'status')
+
+    def request_voltage(self):
+        # The reply arrives later, and is reported by callback if the voltage
+        # changed or by voltage_handler if it did not.
+        self.voltage_requested = True
+        self.elk.get_voltage()
+
+    def voltage_handler(self, zone_number, zone_voltage):
+        # elkm1_lib only calls callback when the value changed, but a query must
+        # always report. Called for every zone, after the library's own handler.
+        if zone_number == self.elk.index and self.voltage_requested:
+            self._set_voltage(zone_voltage, force=True)
 
     def callback(self, obj, changeset):
         LOGGER.info(f'{self.lpfx} changeset={changeset}')
@@ -131,10 +159,8 @@ class ZoneNode(BaseNode):
         self.set_physical_status(force=force,reportCmd=reportCmd)
         self.set_logical_status(force=force)
         self.set_triggered(force=force)
-        self.set_voltage(force=force)
         self.set_poll_voltage(force=force)
         self.set_temperature(force=force)
-        self.elk.get_voltage()
         self.set_system_trouble_status(
             self.controller.get_system_trouble_status_for_zone(self.elk.index+1),
             force
@@ -207,13 +233,8 @@ class ZoneNode(BaseNode):
             val = self.elk.temperature
         self.set_driver('CLITEMP', val, report=reportCmd, force=force, uom=self.controller.temperature_uom, prec=1)
 
-    def set_voltage(self,val=None,force=False):
-        LOGGER.debug(f'{self.lpfx} val={val} elk.voltage={self.elk.voltage}')
-        if val is None:
-            val = self.elk.voltage
-        self._set_voltage(val,force=force)
-
     def _set_voltage(self,val,force=False):
+        self.voltage_requested = False
         if val == self.voltage and not force:
             return
         LOGGER.debug(f'{self.lpfx} val={val}')

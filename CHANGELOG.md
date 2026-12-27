@@ -7,6 +7,13 @@ and versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+## [3.10.20] - 2026-12-26
+
+### Fixed
+
+- **Zone Query reports the panel voltage once.** Query and startup no longer republish the held **Voltage**. The plugin waits for the panel reply, including when the voltage is unchanged. Startup does not publish 0 V before that reply. Short-poll voltage updates still report only on change. Fixes #123.
+- **Ignore ELK `AT` Alarm Reporting Test keepalives.** The panel sends this every 15 minutes to the M1XEP. It no longer shows as **Unknown** on **ELK M1EXP Status**, an error log line, or a Polyglot notice. Fixes #120.
+
 ## [3.10.19] - 2026-12-26
 
 ### Fixed

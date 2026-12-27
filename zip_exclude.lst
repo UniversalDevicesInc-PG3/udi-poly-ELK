@@ -20,3 +20,4 @@ persist
 persist/*
 .installed
 .local/*
+tests/*

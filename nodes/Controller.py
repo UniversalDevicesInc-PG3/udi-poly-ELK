@@ -997,8 +997,9 @@ class Controller(Node):
             self.inc_error(msg)
 
     def unknown(self, msg_code, data):
-        # We don't care about email messages, or alarm reports
-        if msg_code in ['EM','AR']:
+        # Email, alarm reports, and the 15-minute Alarm Reporting Test keepalive
+        # to the M1XEP. elkm1_lib has no decoder, so these arrive as unknown.
+        if msg_code in ['EM', 'AR', 'AT']:
             return
         if msg_code == 'KF' and data == '0000000000000':
             LOGGER.warning(f"{self.lpfx} Received unknown message which is known to come from M1 Touch app: {msg_code}:{data}")

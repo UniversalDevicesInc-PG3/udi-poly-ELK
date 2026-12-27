@@ -83,7 +83,7 @@ This has the following status:
   - Login Failed: 
   - Sync Complete: When the panel has completed synchonizing all its elements.
   - Timeout: When a send of a message to the ElkM1 times out (fails to send).
-  - Unknown: When a message from the ElkM1 is received and the library does not have a method to decode the message. 
+  - Unknown: When a message from the ElkM1 is received and the library does not have a method to decode the message. The plugin ignores email (`EM`), alarm report (`AR`), and the 15-minute Alarm Reporting Test keepalive (`AT`) sent to the M1XEP, so those messages do not set this status or add a Polyglot notice.
 - Node Server Errors
   - This is an integer value of detected errors during node server execution.  I have attempted to trap all possible errors, but there can still be some that are not detected. These show up as ERROR lines in the node server log file, and a notice is also added to the node server page in the PG3 UI.
   - These issues should be reported to [PG# Issues](https://github.com/UniversalDevicesInc-PG3/udi-poly-ELK/issues)
@@ -297,7 +297,7 @@ Currently every Zone in the Area will be added as a Node if the Zone Definition 
   - SHORT
 - Voltage
   - driver:CV
-  - The current Zone Voltage.  Note this is not updated on change, it must be Polled.  By default this is polling is disabled, to enable set "Poll Voltages" on the Zone's Area.  The values are only updated on Short Poll intervals, which can be set in the Node Server Configuration Page.  It is also updated on a Zone query, so you can write ISY progrmas to force the query if you want faster updates, or just to update a single zone.
+  - The current Zone Voltage.  Note this is not updated on change, it must be Polled.  By default this is polling is disabled, to enable set "Poll Voltages" on the Zone's Area.  The values are only updated on Short Poll intervals, which can be set in the Node Server Configuration Page.  It is also updated on a Zone query, so you can write ISY progrmas to force the query if you want faster updates, or just to update a single zone.  Query waits for the panel reply and reports that **Voltage** once, including when the value is unchanged. Startup does not publish 0 V before the first reply.
 - Temperature
   - The temperature from the zone, only shown if the zone reports a temperature. Current versions of the ELK system report -60 if the zone doesn't support temperature.
   - driver: CLITEMP
