@@ -427,12 +427,7 @@ class Controller(Node):
                         # TODO: Toggle something to show we are receiving this?
                     elif key == 'remote_programming_status':
                         # Controller:callback: ELK Controller: cs={'remote_programming_status': <ElkRPStatus.CONNECTED: 1>}
-                        if hasattr(changeset[key],'value'):
-                            self.set_remote_programming_status(changeset[key].value)
-                        else:
-                            msg = f"Callback not sent enum, got {key}={changeset[key]}"
-                            LOGGER.error(f'{self.lpfx}: {msg}',exc_info=True)
-                            self.inc_error(f"{self.lpfx} {ex}")
+                        self.set_remote_programming_status(changeset[key])
                     elif key == 'system_trouble_status':
                         self.set_system_trouble_status(changeset[key])
                     else:
@@ -688,6 +683,15 @@ class Controller(Node):
     def set_remote_programming_status(self,val=None,force=False):
         if val is None:
             val = self.elk.panel.remote_programming_status
+        # elkm1_lib stores ElkRPStatus after the first RP message. Query/start
+        # must publish an int or MQTT json.dumps fails. Fixes #96.
+        if hasattr(val, 'value'):
+            val = val.value
+        try:
+            val = int(val)
+        except (TypeError, ValueError):
+            LOGGER.error(f'{self.lpfx} Invalid remote programming status {val}')
+            val = 0
         self.setDriver('GV2',val,force=force)
 
     # This is sent a comma seperated list of all current system troubles
@@ -738,21 +742,35 @@ class Controller(Node):
                         znode.set_system_trouble_status(status_by_zone[zn])
                     else:
                         znode.clear_system_trouble_status()
+        for zn in list(self.system_trouble_save):
+            if found.get(zn):
+                # Zone node now exists; drop the startup race error. Fixes #91.
+                self._clear_saved_zone_trouble(zn)
+            elif zn not in status_by_zone:
+                # Trouble cleared before the zone node appeared.
+                self._clear_saved_zone_trouble(zn)
         for zn in status_by_zone:
             if not found[zn]:
                 msg = f'{self.lpfx} Got zone system trouble "{status_by_zone[zn]}" for unconfigured zone {zn} this can happen on startup, will try to clear it when zone comes online'
                 LOGGER.error(msg)
-                self.inc_error(None)
+                if zn not in self.system_trouble_save:
+                    self.inc_error(None)
                 # Add our message, so we can clear it if the zone is seen later.
                 self.err_notice(f'stbz_{zn}',msg)
                 self.system_trouble_save[zn] = status_by_zone[zn]
 
+    def _clear_saved_zone_trouble(self, zn):
+        if zn not in self.system_trouble_save:
+            return
+        self.poly.Notices.delete(f'stbz_{zn}')
+        del self.system_trouble_save[zn]
+        self.dec_error()
+
     def get_system_trouble_status_for_zone(self,zn):
         if zn in self.system_trouble_save:
-            # Delete the message because the node now exists
-            self.poly.Notices.delete(f'stbz_{zn}')
             ret = self.system_trouble_save[zn]
-            del self.system_trouble_save[zn]
+            # Zone node now exists; drop the notice and the startup error count.
+            self._clear_saved_zone_trouble(zn)
             return ret
         return list()
 

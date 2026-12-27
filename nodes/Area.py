@@ -112,6 +112,10 @@ class AreaNode(BaseNode):
                     # elk.chime_mode=('OFF', <ChimeMode.OFF: 0>)
                     LOGGER.debug(f"key={changeset[cs][0]} val={changeset[cs][1]}")
                     self.set_chime_mode(changeset[cs][1])
+                elif cs == 'alarm_memory':
+                    # AM: alarm memory must be cleared with a second disarm
+                    # before the panel will arm again. Fixes #106.
+                    self.set_alarm_memory(changeset[cs])
                 elif cs in ignore:
                     LOGGER.debug(f"Nothing to do for key={cs} val={changeset[cs]}")
                 else:
@@ -130,8 +134,17 @@ class AreaNode(BaseNode):
         self.set_chime_mode(force=force)
         self.set_poll_voltages(force=force)
         self.set_entry_exit_trigger(force=force)
+        self.set_alarm_memory(force=force)
         self.set_driver('GV3',self.zones_violated,force=force)
         self.set_driver('GV4',self.zones_bypassed,force=force)
+
+    def set_alarm_memory(self, val=None, force=False):
+        if val is None:
+            val = self.elk.alarm_memory
+        if val:
+            LOGGER.info(f'{self.lpfx} Alarm memory is set; disarm again to clear it before arming')
+        else:
+            LOGGER.debug(f'{self.lpfx} Alarm memory is clear')
 
     # This is called by Keypad or callback
     def set_user(self, val, force=False, reportCmd=True):

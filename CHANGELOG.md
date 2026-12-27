@@ -7,6 +7,14 @@ and versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+## [3.10.22] - 2026-12-27
+
+### Fixed
+
+- **Startup zone trouble no longer leaves Controller Errors high.** If a zone trouble arrives before that zone node exists, the plugin still saves it. When the zone comes online, or the trouble clears, the saved notice is removed and **Errors** is decremented. Fixes #91.
+- **Remote Programming status is published as an integer.** After ElkRP connects, `elkm1_lib` stores an `ElkRPStatus` enum. Query and start now send the numeric value so MQTT does not fail with `ElkRPStatus is not JSON serializable`. Fixes #96.
+- **Area alarm memory is handled.** The panel sets alarm memory after an alarm; a second disarm is required before the area will arm again. The Area callback no longer logs this as unknown. Fixes #106.
+
 ## [3.10.21] - 2026-12-27
 
 ### Fixed

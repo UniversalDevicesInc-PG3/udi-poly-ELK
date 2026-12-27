@@ -59,7 +59,7 @@ If the Elk objects have characters in the name which are not allowed in ISY Node
 
 If you change a Elk object name it will not be automatically reflected on the ISY (currently).  You will have to delete the node in the Polyglot UI Node's page for the node server, then restart the node server.
 
-If there is an alarm event, sending a "disarm" with the node server turns off the alarm, but does not reset it, just like when you do it at the Elk keypad.  You will have to send another "disarm" to reset it.  This is mentioned for users of UD Mobile who may want to disarm reset the sytem after an alarm.
+If there is an alarm event, sending a "disarm" with the node server turns off the alarm, but does not reset it, just like when you do it at the Elk keypad. The panel keeps **alarm memory** until a second disarm. You will have to send another "disarm" to reset it before the area will arm again. This is mentioned for users of UD Mobile who may want to disarm reset the sytem after an alarm.
 
 #### Syncing profile changes
 

@@ -33,6 +33,10 @@ Note that if you remove an Area, it will not be removed from the ISY or Polyglot
 
 The ELK sends an Alarm Reporting Test (`AT`) about every 15 minutes as a keepalive to the M1XEP. The plugin ignores that message. It does not set **ELK M1EXP Status** to Unknown and does not add a Polyglot notice.
 
+### Alarm memory
+
+After an alarm, the first **Disarm** silences the alarm. The ELK keeps alarm memory until a second **Disarm**. The area will not arm again until that second disarm. This matches the keypad.
+
 ### Zone Voltage
 
 The ELK does not push zone voltage changes. Enable **Poll Voltages** on the area and **Poll Voltage** on each zone to update **Voltage** on short poll, or query a zone from a program. A zone **Query** waits for the panel reply and reports that **Voltage** once, including when the value is unchanged. After a plugin restart, **Voltage** stays at the last IoX value until the first panel reply; it is not published as 0 V. If the panel does not answer, IoX keeps the last **Voltage**.
