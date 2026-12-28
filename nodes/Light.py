@@ -2,6 +2,7 @@
 from udi_interface import LOGGER
 from nodes import BaseNode
 from node_funcs import get_valid_node_name
+from light_sync import elk_is_on
 
 from elkm1_lib.const import (
     Max,
@@ -41,7 +42,7 @@ class LightNode(BaseNode):
         LOGGER.debug(f'{self.lpfx} changeset={changeset}')
         try:
             if 'status' in changeset:
-                self.set_onoff(100 if changeset['status'] == 1 else 0)
+                self.set_onoff(100 if elk_is_on(changeset['status']) else 0)
         except Exception as ex:
             LOGGER.error(f'{self.lpfx}',exc_info=True)
             self.inc_error(f"{self.lpfx} {ex}")
@@ -58,7 +59,7 @@ class LightNode(BaseNode):
     def set_onoff(self,val=None,force=False,reportCmd=True):
         LOGGER.info(f'{self.lpfx} {val}')
         if val is None:
-            val = 100 if self.elk.status == 1 else 0
+            val = 100 if elk_is_on(self.elk.status) else 0
         elif val is True:
             val = 100
         elif val is False:

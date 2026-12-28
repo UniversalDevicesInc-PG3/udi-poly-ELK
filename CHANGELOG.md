@@ -7,6 +7,12 @@ and versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html
 
 ## [Unreleased]
 
+## [3.10.24] - 2026-12-27
+
+### Fixed
+
+- **ELK lighting status 1 is ON, not a 1% dim.** Protocol status is 0 = OFF, 1 = ON, and 2–98 = dim; a full-on `PC` can also report 99. After a truncated lighting frame is recovered, the bank read can report 1. The plugin now maps that to IoX On (255) instead of writing about 1% (IoX 3). Dim writes use ELK 2–98 and never send 1.
+
 ## [3.10.23] - 2026-12-27
 
 ### Changed

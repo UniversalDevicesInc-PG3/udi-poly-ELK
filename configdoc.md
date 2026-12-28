@@ -9,7 +9,7 @@
 - Set `areas` to the range of areas you would like to include
 - Set `outputs` to the range of outputs to include
 - Set `change_node_names` to true makes ELK the source of node names so if they are changed then ISY names will be changed to match.
-- Set `light_method` to one of the following. IMPORTANT: If using ELKID or ELKNAME you must enable the "Allow ISY Access by PLugin" on the configuration page. After the plugin starts, IoX light changes are pushed live to the matching ELK lights, and a touchscreen change is written back to IoX. IoX **On** is 255; the ELK reports full-on as 99. The plugin maps those levels so it does not keep resending the same command.
+- Set `light_method` to one of the following. IMPORTANT: If using ELKID or ELKNAME you must enable the "Allow ISY Access by PLugin" on the configuration page. After the plugin starts, IoX light changes are pushed live to the matching ELK lights, and a touchscreen change is written back to IoX. IoX **On** is 255. The ELK reports On as 1, dim levels as 2–98, and full-on as 99. The plugin maps those levels so On stays On and it does not keep resending the same command.
   - NONE
     - Use this if you have no need to control ISY lights with your ELK.
   - ELKALL

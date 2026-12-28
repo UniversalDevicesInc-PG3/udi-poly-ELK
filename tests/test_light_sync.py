@@ -5,6 +5,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from light_sync import (
+    elk_is_on,
     elk_matches_iox,
     elk_to_iox_level,
     iox_status_to_int,
@@ -17,6 +18,26 @@ def test_full_on_maps_both_ways():
     assert elk_to_iox_level(99) == 255
     assert elk_matches_iox(99, 255)
     assert elk_matches_iox(99, 99)
+
+
+def test_elk_status_1_is_on_not_dim():
+    assert elk_to_iox_level(1) == 255
+    assert elk_is_on(1)
+    assert elk_is_on(99)
+    assert not elk_is_on(0)
+    assert elk_matches_iox(1, 255)
+    assert not elk_matches_iox(1, 128)
+    assert elk_to_iox_level(2) != 255
+    assert 1 <= elk_to_iox_level(2) <= 254
+
+
+def test_iox_dim_never_sends_elk_on_status():
+    assert iox_to_elk_level(1) == 2
+    assert iox_to_elk_level(3) != 1
+    for iox in range(1, 255):
+        elk = iox_to_elk_level(iox)
+        assert 2 <= elk <= 98
+        assert elk != 1
 
 
 def test_off_matches():
@@ -35,6 +56,7 @@ def test_unknown_and_negative_are_off():
 
 def test_dimmer_mid_level_round_trip():
     elk = iox_to_elk_level(128)
-    assert 1 <= elk <= 98
+    assert 2 <= elk <= 98
     assert elk_matches_iox(elk, 128)
     assert not elk_matches_iox(99, 128)
+    assert not elk_matches_iox(1, 128)
